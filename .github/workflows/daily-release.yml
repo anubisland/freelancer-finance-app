@@ -8,9 +8,12 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# Least privilege at workflow level. No job here publishes anything yet -- the
+# build steps are placeholders -- so nothing needs write. Grant contents:write
+# / id-token:write on the specific job that actually cuts a release, when one
+# exists, rather than to every job in the file.
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   hygiene:
@@ -23,7 +26,7 @@ jobs:
     name: build android (APK)
     needs: hygiene
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && needs.hygiene.result != 'failure' }}
+    if: ${{ !cancelled() && needs.hygiene.result == 'success' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,7 +43,7 @@ jobs:
     name: build ios (TestFlight)
     needs: hygiene
     runs-on: macos-latest
-    if: ${{ !cancelled() && needs.hygiene.result != 'failure' }}
+    if: ${{ !cancelled() && needs.hygiene.result == 'success' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,7 +60,7 @@ jobs:
     name: build web (Firebase Hosting)
     needs: hygiene
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && needs.hygiene.result != 'failure' }}
+    if: ${{ !cancelled() && needs.hygiene.result == 'success' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,11 +80,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Release summary
+        # Values go through env, not template interpolation. A ref name can
+        # carry shell metacharacters, and `${{ }}` is substituted into the
+        # script before bash sees it, so interpolating github.ref directly is
+        # a command-injection sink. GITHUB_TOKEN was unused here; dropped.
+        env:
+          ANDROID: ${{ needs.build-android.result }}
+          IOS: ${{ needs.build-ios.result }}
+          WEB: ${{ needs.build-web.result }}
+          REF: ${{ github.ref }}
         run: |
           echo "## Daily Release Summary"
-          echo "Android: ${{ needs.build-android.result }}"
-          echo "iOS:     ${{ needs.build-ios.result }}"
-          echo "Web:     ${{ needs.build-web.result }}"
-          echo "Ref:     ${{ github.ref }}"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          echo "Android: $ANDROID"
+          echo "iOS:     $IOS"
+          echo "Web:     $WEB"
+          echo "Ref:     $REF"
