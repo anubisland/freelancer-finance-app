@@ -59,3 +59,16 @@ The Firestore and Storage rules are the source of truth for access control (per 
 ```bash
 firebase deploy --only firestore:rules,storage:rules --dry-run
 ```
+
+## Local checks
+
+Run the same checks CI runs on every PR (Node 20 LTS):
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test -- --watchAll=false
+```
+
+CI (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, and `test` on every pull request and on pushes to `main`.
